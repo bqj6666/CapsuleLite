@@ -1,4 +1,4 @@
-package com.spark.capsulelite.parser
+package io.bqj6666.capsulelite.parser
 
 import android.Manifest
 import android.content.ContentUris
@@ -6,8 +6,8 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.provider.CalendarContract
 import androidx.core.content.ContextCompat
-import com.spark.capsulelite.data.TripItem
-import com.spark.capsulelite.data.TripType
+import io.bqj6666.capsulelite.data.TripItem
+import io.bqj6666.capsulelite.data.TripType
 
 object CalendarTripScanner {
 

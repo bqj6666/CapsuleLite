@@ -1,2 +1,2 @@
--keep class com.spark.capsulelite.** { *; }
+-keep class io.bqj6666.capsulelite.** { *; }
 -dontwarn kotlin.**

@@ -1,18 +1,18 @@
-package com.spark.capsulelite.receiver
+package io.bqj6666.capsulelite.receiver
 
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.util.Log
-import com.spark.capsulelite.data.CapsuleStore
-import com.spark.capsulelite.data.OtpItem
-import com.spark.capsulelite.data.ParcelItem
-import com.spark.capsulelite.data.TripItem
-import com.spark.capsulelite.data.TripType
-import com.spark.capsulelite.notify.CapsuleNotificationEngine
-import com.spark.capsulelite.parser.CalendarTripScanner
-import com.spark.capsulelite.parser.SmsParsers
-import com.spark.capsulelite.service.CapsuleKeepAliveService
+import io.bqj6666.capsulelite.data.CapsuleStore
+import io.bqj6666.capsulelite.data.OtpItem
+import io.bqj6666.capsulelite.data.ParcelItem
+import io.bqj6666.capsulelite.data.TripItem
+import io.bqj6666.capsulelite.data.TripType
+import io.bqj6666.capsulelite.notify.CapsuleNotificationEngine
+import io.bqj6666.capsulelite.parser.CalendarTripScanner
+import io.bqj6666.capsulelite.parser.SmsParsers
+import io.bqj6666.capsulelite.service.CapsuleKeepAliveService
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Locale
@@ -21,8 +21,8 @@ import java.util.UUID
 /**
  * Shell / DroidBridge 控制接口：
  * 示例：
- *   am broadcast -a com.spark.capsulelite.CONTROL -n com.spark.capsulelite/.receiver.ShellControlReceiver --es cmd sync_calendar
- *   am broadcast -a com.spark.capsulelite.CONTROL -n com.spark.capsulelite/.receiver.ShellControlReceiver \
+ *   am broadcast -a io.bqj6666.capsulelite.CONTROL -n io.bqj6666.capsulelite/.receiver.ShellControlReceiver --es cmd sync_calendar
+ *   am broadcast -a io.bqj6666.capsulelite.CONTROL -n io.bqj6666.capsulelite/.receiver.ShellControlReceiver \
  *     --es cmd push_trip --es type train --es code G1234 --es route "北京南 → 上海虹桥" --es detail "05车08A" --es start "2026-12-26 20:30" --es end "2026-12-26 23:00"
  */
 class ShellControlReceiver : BroadcastReceiver() {
@@ -155,6 +155,6 @@ class ShellControlReceiver : BroadcastReceiver() {
 
     companion object {
         const val TAG = "CapsuleLiteCLI"
-        const val ACTION_CONTROL = "com.spark.capsulelite.CONTROL"
+        const val ACTION_CONTROL = "io.bqj6666.capsulelite.CONTROL"
     }
 }

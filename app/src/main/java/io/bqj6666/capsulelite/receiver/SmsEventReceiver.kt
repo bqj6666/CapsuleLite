@@ -1,13 +1,13 @@
-package com.spark.capsulelite.receiver
+package io.bqj6666.capsulelite.receiver
 
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.provider.Telephony
-import com.spark.capsulelite.data.CapsuleStore
-import com.spark.capsulelite.notify.CapsuleNotificationEngine
-import com.spark.capsulelite.parser.SmsParsers
-import com.spark.capsulelite.service.CapsuleKeepAliveService
+import io.bqj6666.capsulelite.data.CapsuleStore
+import io.bqj6666.capsulelite.notify.CapsuleNotificationEngine
+import io.bqj6666.capsulelite.parser.SmsParsers
+import io.bqj6666.capsulelite.service.CapsuleKeepAliveService
 
 class SmsEventReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
@@ -25,6 +25,7 @@ class SmsEventReceiver : BroadcastReceiver() {
             val parcel = SmsParsers.parseParcel(body, sender)
             if (parcel != null) {
                 CapsuleStore.addParcel(parcel)
+                CapsuleStore.recordRecognizedSms(parcel.code, sender)
                 changed = true
             }
         }
@@ -33,6 +34,7 @@ class SmsEventReceiver : BroadcastReceiver() {
             val otp = SmsParsers.parseOtp(body, sender, prefs.otpTimeoutMinutes)
             if (otp != null) {
                 CapsuleStore.setOtp(otp)
+                CapsuleStore.recordRecognizedSms(otp.code, sender)
                 changed = true
             }
         }

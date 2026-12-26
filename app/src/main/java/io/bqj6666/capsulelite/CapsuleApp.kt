@@ -1,8 +1,8 @@
-package com.spark.capsulelite
+package io.bqj6666.capsulelite
 
 import android.app.Application
-import com.spark.capsulelite.data.CapsuleStore
-import com.spark.capsulelite.notify.CapsuleNotificationEngine
+import io.bqj6666.capsulelite.data.CapsuleStore
+import io.bqj6666.capsulelite.notify.CapsuleNotificationEngine
 
 class CapsuleApp : Application() {
     override fun onCreate() {

@@ -1,4 +1,4 @@
-package com.spark.capsulelite.data
+package io.bqj6666.capsulelite.data
 
 import android.content.Context
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -6,6 +6,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import org.json.JSONArray
 import org.json.JSONObject
+import java.util.UUID
 
 enum class TripType { TRAIN, FLIGHT }
 
@@ -38,13 +39,33 @@ data class OtpItem(
     val expiresAt: Long
 )
 
+data class TripHistoryItem(
+    val id: String,
+    val type: TripType,
+    val code: String,
+    val route: String,
+    val detail: String,
+    val startMillis: Long,
+    val endMillis: Long,
+    val archivedAt: Long
+)
+
+data class NotifHistoryItem(
+    val id: String,
+    val category: String,      // "TRIP", "PARCEL", "OTP", "SUPPRESSED"
+    val title: String,
+    val content: String,
+    val timestamp: Long
+)
+
 data class AppPrefs(
     val calendarEnabled: Boolean = true,
     val parcelEnabled: Boolean = true,
     val otpEnabled: Boolean = true,
     val leadMinutes: Int = 60,
     val otpTimeoutMinutes: Int = 5,
-    val keepAliveEnabled: Boolean = true
+    val keepAliveEnabled: Boolean = true,
+    val suppressSmsNotif: Boolean = false
 )
 
 object CapsuleStore {
@@ -53,6 +74,12 @@ object CapsuleStore {
     private const val KEY_PARCELS = "parcels_json"
     private const val KEY_MANUAL_TRIPS = "manual_trips_json"
     private const val KEY_DISMISSED_IDS = "dismissed_trip_ids"
+    private const val KEY_TRIP_HISTORY = "trip_history_json"
+    private const val KEY_NOTIF_HISTORY = "notif_history_json"
+
+    private const val MAX_TRIP_HISTORY = 50
+    private const val MAX_NOTIF_HISTORY = 100
+    private const val RECENT_SMS_WINDOW_MS = 25_000L
 
     private val _prefs = MutableStateFlow(AppPrefs())
     val prefs: StateFlow<AppPrefs> = _prefs.asStateFlow()
@@ -66,8 +93,18 @@ object CapsuleStore {
     private val _otp = MutableStateFlow<OtpItem?>(null)
     val otp: StateFlow<OtpItem?> = _otp.asStateFlow()
 
+    private val _tripHistory = MutableStateFlow<List<TripHistoryItem>>(emptyList())
+    val tripHistory: StateFlow<List<TripHistoryItem>> = _tripHistory.asStateFlow()
+
+    private val _notifHistory = MutableStateFlow<List<NotifHistoryItem>>(emptyList())
+    val notifHistory: StateFlow<List<NotifHistoryItem>> = _notifHistory.asStateFlow()
+
     private val _lastSyncAt = MutableStateFlow(0L)
     val lastSyncAt: StateFlow<Long> = _lastSyncAt.asStateFlow()
+
+    // 内存缓存最近已识别短信的关键信息（仅用于短时间窗口内匹配并拦截原短信通知）
+    private data class RecentSmsMatch(val code: String, val sender: String, val at: Long)
+    private val recentSmsMatches = mutableListOf<RecentSmsMatch>()
 
     @Volatile
     private var initialized = false
@@ -96,13 +133,14 @@ object CapsuleStore {
                     otpEnabled = o.optBoolean("otpEnabled", true),
                     leadMinutes = o.optInt("leadMinutes", 60).coerceIn(10, 360),
                     otpTimeoutMinutes = o.optInt("otpTimeoutMinutes", 5).coerceIn(1, 30),
-                    keepAliveEnabled = o.optBoolean("keepAliveEnabled", true)
+                    keepAliveEnabled = o.optBoolean("keepAliveEnabled", true),
+                    suppressSmsNotif = o.optBoolean("suppressSmsNotif", false)
                 )
             }
         }
         runCatching {
             val arr = JSONArray(sp().getString(KEY_PARCELS, "[]"))
-            val list = buildList {
+            _parcels.value = buildList {
                 for (i in 0 until arr.length()) {
                     val o = arr.getJSONObject(i)
                     add(
@@ -116,11 +154,10 @@ object CapsuleStore {
                     )
                 }
             }
-            _parcels.value = list
         }
-        runCatching {
-            _trips.value = loadManualTrips()
-        }
+        runCatching { _trips.value = loadManualTrips() }
+        runCatching { _tripHistory.value = loadTripHistory() }
+        runCatching { _notifHistory.value = loadNotifHistory() }
     }
 
     private fun loadManualTrips(): List<TripItem> {
@@ -166,6 +203,144 @@ object CapsuleStore {
         sp().edit().putString(KEY_MANUAL_TRIPS, arr.toString()).apply()
     }
 
+    private fun loadTripHistory(): List<TripHistoryItem> {
+        val arr = JSONArray(sp().getString(KEY_TRIP_HISTORY, "[]"))
+        return buildList {
+            for (i in 0 until arr.length()) {
+                val o = arr.getJSONObject(i)
+                add(
+                    TripHistoryItem(
+                        id = o.optString("id"),
+                        type = if (o.optString("type") == "FLIGHT") TripType.FLIGHT else TripType.TRAIN,
+                        code = o.optString("code"),
+                        route = o.optString("route"),
+                        detail = o.optString("detail"),
+                        startMillis = o.optLong("startMillis"),
+                        endMillis = o.optLong("endMillis"),
+                        archivedAt = o.optLong("archivedAt")
+                    )
+                )
+            }
+        }
+    }
+
+    private fun persistTripHistory(list: List<TripHistoryItem>) {
+        val arr = JSONArray()
+        list.forEach { t ->
+            arr.put(
+                JSONObject().apply {
+                    put("id", t.id)
+                    put("type", t.type.name)
+                    put("code", t.code)
+                    put("route", t.route)
+                    put("detail", t.detail)
+                    put("startMillis", t.startMillis)
+                    put("endMillis", t.endMillis)
+                    put("archivedAt", t.archivedAt)
+                }
+            )
+        }
+        sp().edit().putString(KEY_TRIP_HISTORY, arr.toString()).apply()
+    }
+
+    private fun loadNotifHistory(): List<NotifHistoryItem> {
+        val arr = JSONArray(sp().getString(KEY_NOTIF_HISTORY, "[]"))
+        return buildList {
+            for (i in 0 until arr.length()) {
+                val o = arr.getJSONObject(i)
+                add(
+                    NotifHistoryItem(
+                        id = o.optString("id"),
+                        category = o.optString("category"),
+                        title = o.optString("title"),
+                        content = o.optString("content"),
+                        timestamp = o.optLong("timestamp")
+                    )
+                )
+            }
+        }
+    }
+
+    private fun persistNotifHistory(list: List<NotifHistoryItem>) {
+        val arr = JSONArray()
+        list.forEach { n ->
+            arr.put(
+                JSONObject().apply {
+                    put("id", n.id)
+                    put("category", n.category)
+                    put("title", n.title)
+                    put("content", n.content)
+                    put("timestamp", n.timestamp)
+                }
+            )
+        }
+        sp().edit().putString(KEY_NOTIF_HISTORY, arr.toString()).apply()
+    }
+
+    fun recordTripHistory(trip: TripItem) {
+        val current = _tripHistory.value
+        val existingIdx = current.indexOfFirst { it.id == trip.id }
+        val entry = TripHistoryItem(
+            id = trip.id,
+            type = trip.type,
+            code = trip.code,
+            route = trip.route,
+            detail = trip.detail,
+            startMillis = trip.startMillis,
+            endMillis = trip.endMillis,
+            archivedAt = System.currentTimeMillis()
+        )
+        val next = if (existingIdx >= 0) {
+            listOf(entry) + current.filterNot { it.id == trip.id }
+        } else {
+            listOf(entry) + current
+        }.take(MAX_TRIP_HISTORY)
+        _tripHistory.value = next
+        persistTripHistory(next)
+    }
+
+    fun recordNotifHistory(category: String, title: String, content: String) {
+        val entry = NotifHistoryItem(
+            id = UUID.randomUUID().toString(),
+            category = category,
+            title = title,
+            content = content,
+            timestamp = System.currentTimeMillis()
+        )
+        val next = (listOf(entry) + _notifHistory.value).take(MAX_NOTIF_HISTORY)
+        _notifHistory.value = next
+        persistNotifHistory(next)
+    }
+
+    fun clearTripHistory() {
+        _tripHistory.value = emptyList()
+        persistTripHistory(emptyList())
+    }
+
+    fun clearNotifHistory() {
+        _notifHistory.value = emptyList()
+        persistNotifHistory(emptyList())
+    }
+
+    fun recordRecognizedSms(code: String, sender: String) {
+        val now = System.currentTimeMillis()
+        synchronized(recentSmsMatches) {
+            recentSmsMatches.removeAll { now - it.at > RECENT_SMS_WINDOW_MS }
+            recentSmsMatches.add(RecentSmsMatch(code = code, sender = sender, at = now))
+        }
+    }
+
+    fun isRecentlyRecognizedSms(text: String): Boolean {
+        val now = System.currentTimeMillis()
+        synchronized(recentSmsMatches) {
+            recentSmsMatches.removeAll { now - it.at > RECENT_SMS_WINDOW_MS }
+            return recentSmsMatches.any { m ->
+                (m.code.isNotBlank() && text.contains(m.code, ignoreCase = true)) ||
+                    (m.sender.length >= 4 && text.contains(m.sender, ignoreCase = true))
+            }
+        }
+    }
+
     fun updatePrefs(transform: (AppPrefs) -> AppPrefs) {
         val next = transform(_prefs.value)
         _prefs.value = next
@@ -176,6 +351,7 @@ object CapsuleStore {
             put("leadMinutes", next.leadMinutes)
             put("otpTimeoutMinutes", next.otpTimeoutMinutes)
             put("keepAliveEnabled", next.keepAliveEnabled)
+            put("suppressSmsNotif", next.suppressSmsNotif)
         }
         sp().edit().putString(KEY_PREFS, o.toString()).apply()
     }
@@ -184,6 +360,7 @@ object CapsuleStore {
         sp().getStringSet(KEY_DISMISSED_IDS, emptySet()) ?: emptySet()
 
     fun dismissTrip(tripId: String) {
+        _trips.value.firstOrNull { it.id == tripId }?.let { recordTripHistory(it) }
         val set = getDismissedTripIds().toMutableSet()
         set.add(tripId)
         sp().edit().putStringSet(KEY_DISMISSED_IDS, set).apply()
@@ -207,9 +384,11 @@ object CapsuleStore {
     fun replaceCalendarTrips(calendarTrips: List<TripItem>) {
         val dismissed = getDismissedTripIds()
         val now = System.currentTimeMillis()
-        val manual = loadManualTrips().filter { it.endMillis > now - 3600_000L }
-        saveManualTrips(manual)
-        val merged = (manual + calendarTrips.map { it.copy(dismissed = it.id in dismissed) })
+        val manual = loadManualTrips()
+        manual.filter { it.endMillis <= now - 3600_000L }.forEach { recordTripHistory(it) }
+        val activeManual = manual.filter { it.endMillis > now - 3600_000L }
+        saveManualTrips(activeManual)
+        val merged = (activeManual + calendarTrips.map { it.copy(dismissed = it.id in dismissed) })
             .sortedBy { it.startMillis }
         _trips.value = merged
         _lastSyncAt.value = now
@@ -220,9 +399,16 @@ object CapsuleStore {
         saveManualTrips(manual)
         val cal = _trips.value.filter { it.fromCalendar }
         _trips.value = (manual + cal).sortedBy { it.startMillis }
+        recordTripHistory(item)
+        recordNotifHistory(
+            category = "TRIP",
+            title = "${item.code} ${if (item.type == TripType.FLIGHT) "航班" else "列车"}",
+            content = "${item.route}${if (item.detail.isNotBlank()) " · ${item.detail}" else ""}"
+        )
     }
 
     fun clearAllManualTrips() {
+        loadManualTrips().forEach { recordTripHistory(it) }
         saveManualTrips(emptyList())
         _trips.value = _trips.value.filter { it.fromCalendar }
     }
@@ -235,6 +421,11 @@ object CapsuleStore {
         val next = (listOf(item) + current).take(30)
         _parcels.value = next
         persistParcels(next)
+        recordNotifHistory(
+            category = "PARCEL",
+            title = "取件码 ${item.code}",
+            content = item.station
+        )
         return true
     }
 
@@ -267,6 +458,14 @@ object CapsuleStore {
 
     fun setOtp(item: OtpItem?) {
         _otp.value = item
+        if (item != null) {
+            // 历史记录中对验证码脱敏，避免持久存储明文敏感码
+            recordNotifHistory(
+                category = "OTP",
+                title = "验证码（已脱敏）",
+                content = "来源：${item.sender.ifBlank { "未知号码" }}"
+            )
+        }
     }
 
     fun clearExpiredOtp(now: Long = System.currentTimeMillis()): Boolean {
@@ -291,7 +490,10 @@ object CapsuleStore {
         return JSONObject().apply {
             put("timestamp", now)
             put("lastCalendarSyncAt", _lastSyncAt.value)
+            put("suppressSmsNotif", _prefs.value.suppressSmsNotif)
             put("tripCount", _trips.value.size)
+            put("tripHistoryCount", _tripHistory.value.size)
+            put("notifHistoryCount", _notifHistory.value.size)
             put("activeTrip", active?.let {
                 JSONObject().apply {
                     put("id", it.id)
@@ -314,7 +516,6 @@ object CapsuleStore {
             })
             put("activeOtp", _otp.value?.let {
                 JSONObject().apply {
-                    put("code", it.code)
                     put("sender", it.sender)
                     put("expiresAt", it.expiresAt)
                 }

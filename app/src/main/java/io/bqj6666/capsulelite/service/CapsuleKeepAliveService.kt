@@ -1,4 +1,4 @@
-package com.spark.capsulelite.service
+package io.bqj6666.capsulelite.service
 
 import android.app.AlarmManager
 import android.app.PendingIntent
@@ -13,10 +13,10 @@ import android.os.IBinder
 import android.os.Looper
 import android.os.SystemClock
 import android.provider.CalendarContract
-import com.spark.capsulelite.data.CapsuleStore
-import com.spark.capsulelite.notify.CapsuleNotificationEngine
-import com.spark.capsulelite.parser.CalendarTripScanner
-import com.spark.capsulelite.parser.SmsParsers
+import io.bqj6666.capsulelite.data.CapsuleStore
+import io.bqj6666.capsulelite.notify.CapsuleNotificationEngine
+import io.bqj6666.capsulelite.parser.CalendarTripScanner
+import io.bqj6666.capsulelite.parser.SmsParsers
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -121,9 +121,9 @@ class CapsuleKeepAliveService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     companion object {
-        const val ACTION_SYNC_NOW = "com.spark.capsulelite.action.SYNC_NOW"
-        const val ACTION_SCAN_SMS = "com.spark.capsulelite.action.SCAN_SMS"
-        const val ACTION_REFRESH_UI = "com.spark.capsulelite.action.REFRESH_UI"
+        const val ACTION_SYNC_NOW = "io.bqj6666.capsulelite.action.SYNC_NOW"
+        const val ACTION_SCAN_SMS = "io.bqj6666.capsulelite.action.SCAN_SMS"
+        const val ACTION_REFRESH_UI = "io.bqj6666.capsulelite.action.REFRESH_UI"
 
         fun start(context: Context, action: String? = null) {
             val intent = Intent(context, CapsuleKeepAliveService::class.java).apply {

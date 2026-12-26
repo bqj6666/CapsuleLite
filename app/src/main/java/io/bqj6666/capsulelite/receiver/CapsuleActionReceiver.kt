@@ -1,4 +1,4 @@
-package com.spark.capsulelite.receiver
+package io.bqj6666.capsulelite.receiver
 
 import android.content.BroadcastReceiver
 import android.content.ClipData
@@ -8,8 +8,8 @@ import android.content.Intent
 import android.os.Build
 import android.os.PersistableBundle
 import android.widget.Toast
-import com.spark.capsulelite.data.CapsuleStore
-import com.spark.capsulelite.notify.CapsuleNotificationEngine
+import io.bqj6666.capsulelite.data.CapsuleStore
+import io.bqj6666.capsulelite.notify.CapsuleNotificationEngine
 
 class CapsuleActionReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
@@ -50,10 +50,10 @@ class CapsuleActionReceiver : BroadcastReceiver() {
     }
 
     companion object {
-        const val ACTION_DISMISS_TRIP = "com.spark.capsulelite.action.DISMISS_TRIP"
-        const val ACTION_CLEAR_PARCELS = "com.spark.capsulelite.action.CLEAR_PARCELS"
-        const val ACTION_COPY_OTP = "com.spark.capsulelite.action.COPY_OTP"
-        const val ACTION_CLEAR_OTP = "com.spark.capsulelite.action.CLEAR_OTP"
+        const val ACTION_DISMISS_TRIP = "io.bqj6666.capsulelite.action.DISMISS_TRIP"
+        const val ACTION_CLEAR_PARCELS = "io.bqj6666.capsulelite.action.CLEAR_PARCELS"
+        const val ACTION_COPY_OTP = "io.bqj6666.capsulelite.action.COPY_OTP"
+        const val ACTION_CLEAR_OTP = "io.bqj6666.capsulelite.action.CLEAR_OTP"
         const val EXTRA_TRIP_ID = "trip_id"
         const val EXTRA_OTP_CODE = "otp_code"
     }

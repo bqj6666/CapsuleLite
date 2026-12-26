@@ -1,4 +1,4 @@
-package com.spark.capsulelite.ui
+package io.bqj6666.capsulelite.ui
 
 import android.Manifest
 import android.content.Context
@@ -31,7 +31,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AdminPanelSettings
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Block
 import androidx.compose.material.icons.rounded.Flight
+import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.NotificationsOff
 import androidx.compose.material.icons.rounded.Inventory2
 import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.Refresh
@@ -46,6 +49,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LargeTopAppBar
@@ -81,17 +85,20 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
-import com.spark.capsulelite.data.AppPrefs
-import com.spark.capsulelite.data.CapsuleStore
-import com.spark.capsulelite.data.OtpItem
-import com.spark.capsulelite.data.ParcelItem
-import com.spark.capsulelite.data.TripItem
-import com.spark.capsulelite.data.TripType
-import com.spark.capsulelite.notify.CapsuleNotificationEngine
-import com.spark.capsulelite.parser.CalendarTripScanner
-import com.spark.capsulelite.parser.SmsParsers
-import com.spark.capsulelite.root.RootHelper
-import com.spark.capsulelite.service.CapsuleKeepAliveService
+import io.bqj6666.capsulelite.data.AppPrefs
+import io.bqj6666.capsulelite.data.CapsuleStore
+import io.bqj6666.capsulelite.data.NotifHistoryItem
+import io.bqj6666.capsulelite.data.TripHistoryItem
+import io.bqj6666.capsulelite.data.OtpItem
+import io.bqj6666.capsulelite.data.ParcelItem
+import io.bqj6666.capsulelite.data.TripItem
+import io.bqj6666.capsulelite.data.TripType
+import io.bqj6666.capsulelite.notify.CapsuleNotificationEngine
+import io.bqj6666.capsulelite.parser.CalendarTripScanner
+import io.bqj6666.capsulelite.parser.SmsParsers
+import io.bqj6666.capsulelite.root.RootHelper
+import io.bqj6666.capsulelite.service.CapsuleKeepAliveService
+import io.bqj6666.capsulelite.service.SmsNotifListenerService
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -121,6 +128,8 @@ fun CapsuleHomeScreen() {
     val parcels by CapsuleStore.parcels.collectAsState()
     val otp by CapsuleStore.otp.collectAsState()
     val lastSyncAt by CapsuleStore.lastSyncAt.collectAsState()
+    val tripHistory by CapsuleStore.tripHistory.collectAsState()
+    val notifHistory by CapsuleStore.notifHistory.collectAsState()
 
     var selectedTab by remember { mutableIntStateOf(0) }
     var rootAvailable by remember { mutableStateOf<Boolean?>(null) }
@@ -153,6 +162,7 @@ fun CapsuleHomeScreen() {
                             text = when (selectedTab) {
                                 0 -> "行程胶囊"
                                 1 -> "取件与验证码"
+                                2 -> "历史记录"
                                 else -> "控制与接口"
                             },
                             fontWeight = FontWeight.Bold
@@ -199,6 +209,12 @@ fun CapsuleHomeScreen() {
                 NavigationBarItem(
                     selected = selectedTab == 2,
                     onClick = { selectedTab = 2 },
+                    icon = { Icon(Icons.Rounded.History, contentDescription = null) },
+                    label = { Text("历史") }
+                )
+                NavigationBarItem(
+                    selected = selectedTab == 3,
+                    onClick = { selectedTab = 3 },
                     icon = { Icon(Icons.Rounded.Tune, contentDescription = null) },
                     label = { Text("控制") }
                 )
@@ -224,12 +240,17 @@ fun CapsuleHomeScreen() {
                     parcels = parcels,
                     otp = otp
                 )
+                2 -> HistoryTab(
+                    tripHistory = tripHistory,
+                    notifHistory = notifHistory
+                )
                 else -> ControlTab(
                     context = context,
                     prefs = prefs,
                     permTick = permTick,
                     rootAvailable = rootAvailable,
                     rootStatusMsg = rootStatusMsg,
+                    onRefreshStatus = { permTick++ },
                     onRequestPerms = {
                         val list = mutableListOf(
                             Manifest.permission.READ_CALENDAR,
@@ -551,9 +572,12 @@ private fun ControlTab(
     permTick: Int,
     rootAvailable: Boolean?,
     rootStatusMsg: String,
+    onRefreshStatus: () -> Unit,
     onRequestPerms: () -> Unit,
     onRootGrant: () -> Unit
 ) {
+    val scope = rememberCoroutineScope()
+    val hasNotifListener = remember(permTick) { SmsNotifListenerService.isListenerEnabled(context) }
     // permTick forces recomposition after permission change
     val hasCalendar = remember(permTick) { CalendarTripScanner.hasPermission(context) }
     val hasSms = remember(permTick) { SmsParsers.hasSmsPermission(context) }
@@ -589,6 +613,7 @@ private fun ControlTab(
                     StatusRow("日历读取权限", hasCalendar)
                     StatusRow("短信读取权限", hasSms)
                     StatusRow("Android 16 实况通知权限", hasPromoted)
+                    StatusRow("通知使用权（拦截原短信通知）", hasNotifListener)
                     StatusRow("忽略电池优化（防自毁保活）", ignoringBattery)
 
                     if (rootStatusMsg.isNotBlank()) {
@@ -618,6 +643,11 @@ private fun ControlTab(
                                 )
                             }
                         }) { Text("实况通知设置") }
+                        OutlinedButton(onClick = {
+                            runCatching {
+                                context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+                            }
+                        }) { Text("通知使用权") }
                     }
                 }
             }
@@ -638,6 +668,24 @@ private fun ControlTab(
                     ToggleRow("短信验证码一键复制胶囊", prefs.otpEnabled) {
                         CapsuleStore.updatePrefs { p -> p.copy(otpEnabled = it) }
                         CapsuleNotificationEngine.refreshAll(context, force = true)
+                    }
+                    ToggleRow("拦截已识别短信原通知", prefs.suppressSmsNotif) { enabled ->
+                        CapsuleStore.updatePrefs { p -> p.copy(suppressSmsNotif = enabled) }
+                        if (enabled && !SmsNotifListenerService.isListenerEnabled(context)) {
+                            if (rootAvailable == true) {
+                                scope.launch {
+                                    val res = RootHelper.setNotificationListenerEnabled(context, true)
+                                    onRefreshStatus()
+                                    Toast.makeText(
+                                        context,
+                                        if (res.ok) "已通过 Root 启用短信通知拦截" else "请在系统设置中授予通知使用权",
+                                        Toast.LENGTH_SHORT
+                                    ).show()
+                                }
+                            } else {
+                                Toast.makeText(context, "请点击上方「通知使用权」授权后生效", Toast.LENGTH_SHORT).show()
+                            }
+                        }
                     }
                     ToggleRow("前台保活与划卡自恢复", prefs.keepAliveEnabled) {
                         CapsuleStore.updatePrefs { p -> p.copy(keepAliveEnabled = it) }
@@ -671,17 +719,200 @@ private fun ControlTab(
                     Text(
                         text = """
                         # 强制同步日历
-                        am broadcast -a com.spark.capsulelite.CONTROL -n com.spark.capsulelite/.receiver.ShellControlReceiver --es cmd sync_calendar
+                        am broadcast -a io.bqj6666.capsulelite.CONTROL -n io.bqj6666.capsulelite/.receiver.ShellControlReceiver --es cmd sync_calendar
 
                         # 推送列车/航班胶囊
-                        am broadcast -a com.spark.capsulelite.CONTROL -n com.spark.capsulelite/.receiver.ShellControlReceiver --es cmd push_trip --es type train --es code G1234 --es route "北京南 → 上海虹桥" --es detail "05车08A" --es start "2026-12-26 20:30" --es end "2026-12-26 23:00"
+                        am broadcast -a io.bqj6666.capsulelite.CONTROL -n io.bqj6666.capsulelite/.receiver.ShellControlReceiver --es cmd push_trip --es type train --es code G1234 --es route "北京南 → 上海虹桥" --es detail "05车08A" --es start "2026-12-26 20:30" --es end "2026-12-26 23:00"
 
                         # 导出状态 JSON (status.json)
-                        am broadcast -a com.spark.capsulelite.CONTROL -n com.spark.capsulelite/.receiver.ShellControlReceiver --es cmd status
+                        am broadcast -a io.bqj6666.capsulelite.CONTROL -n io.bqj6666.capsulelite/.receiver.ShellControlReceiver --es cmd status
                         """.trimIndent(),
                         style = MaterialTheme.typography.bodySmall,
                         fontFamily = FontFamily.Monospace,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun HistoryTab(
+    tripHistory: List<TripHistoryItem>,
+    notifHistory: List<NotifHistoryItem>
+) {
+    val context = LocalContext.current
+    val timeFmt = remember { SimpleDateFormat("MM-dd HH:mm", Locale.getDefault()) }
+    var filter by remember { mutableIntStateOf(0) } // 0: 全部, 1: 行程, 2: 通知, 3: 拦截
+
+    val filteredNotifs = remember(notifHistory, filter) {
+        when (filter) {
+            2 -> notifHistory.filter { it.category != "SUPPRESSED" }
+            3 -> notifHistory.filter { it.category == "SUPPRESSED" }
+            else -> notifHistory
+        }
+    }
+
+    LazyColumn(
+        contentPadding = PaddingValues(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        item {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(selected = filter == 0, onClick = { filter = 0 }, label = { Text("全部") })
+                    FilterChip(selected = filter == 1, onClick = { filter = 1 }, label = { Text("行程 (${tripHistory.size})") })
+                    FilterChip(selected = filter == 2, onClick = { filter = 2 }, label = { Text("通知") })
+                    FilterChip(selected = filter == 3, onClick = { filter = 3 }, label = { Text("拦截") })
+                }
+            }
+        }
+
+        item {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = if (filter == 1) "行程历史" else "记录列表（验证码自动脱敏）",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
+                )
+                AssistChip(
+                    onClick = {
+                        when (filter) {
+                            1 -> CapsuleStore.clearTripHistory()
+                            else -> {
+                                if (filter == 0) CapsuleStore.clearTripHistory()
+                                CapsuleStore.clearNotifHistory()
+                            }
+                        }
+                        Toast.makeText(context, "已清空历史记录", Toast.LENGTH_SHORT).show()
+                    },
+                    label = { Text("清空") }
+                )
+            }
+        }
+
+        if (filter == 0 || filter == 1) {
+            if (tripHistory.isNotEmpty()) {
+                items(tripHistory, key = { "trip_${it.id}" }) { t ->
+                    Card(
+                        shape = RoundedCornerShape(22.dp),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(14.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = if (t.type == TripType.FLIGHT) Icons.Rounded.Flight else Icons.Rounded.Train,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(24.dp)
+                            )
+                            Spacer(Modifier.width(12.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "${t.code} · ${t.route}",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = "${timeFmt.format(Date(t.startMillis))} → ${timeFmt.format(Date(t.endMillis))}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                if (t.detail.isNotBlank()) {
+                                    Text(
+                                        text = t.detail,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        if (filter != 1) {
+            items(filteredNotifs, key = { "notif_${it.id}" }) { n ->
+                val icon = when (n.category) {
+                    "SUPPRESSED" -> Icons.Rounded.NotificationsOff
+                    "PARCEL" -> Icons.Rounded.Inventory2
+                    "OTP" -> Icons.Rounded.Key
+                    "TRIP" -> Icons.Rounded.Train
+                    else -> Icons.Rounded.Block
+                }
+                val tint = when (n.category) {
+                    "SUPPRESSED" -> MaterialTheme.colorScheme.tertiary
+                    "OTP" -> MaterialTheme.colorScheme.secondary
+                    else -> MaterialTheme.colorScheme.primary
+                }
+                Card(
+                    shape = RoundedCornerShape(22.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(14.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(22.dp))
+                        Spacer(Modifier.width(12.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = n.title,
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Medium
+                            )
+                            Text(
+                                text = n.content,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            text = timeFmt.format(Date(n.timestamp)),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+        }
+
+        val isEmpty = when (filter) {
+            1 -> tripHistory.isEmpty()
+            0 -> tripHistory.isEmpty() && filteredNotifs.isEmpty()
+            else -> filteredNotifs.isEmpty()
+        }
+        if (isEmpty) {
+            item {
+                Card(shape = RoundedCornerShape(24.dp), modifier = Modifier.fillMaxWidth()) {
+                    Text(
+                        text = "暂无历史记录。",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(20.dp)
                     )
                 }
             }

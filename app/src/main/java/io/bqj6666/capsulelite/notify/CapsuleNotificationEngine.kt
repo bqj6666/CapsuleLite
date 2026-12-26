@@ -1,4 +1,4 @@
-package com.spark.capsulelite.notify
+package io.bqj6666.capsulelite.notify
 
 import android.annotation.SuppressLint
 import android.app.Notification
@@ -10,14 +10,14 @@ import android.content.Intent
 import android.graphics.Color
 import android.graphics.drawable.Icon
 import android.os.Build
-import com.spark.capsulelite.MainActivity
-import com.spark.capsulelite.R
-import com.spark.capsulelite.data.CapsuleStore
-import com.spark.capsulelite.data.OtpItem
-import com.spark.capsulelite.data.ParcelItem
-import com.spark.capsulelite.data.TripItem
-import com.spark.capsulelite.data.TripType
-import com.spark.capsulelite.receiver.CapsuleActionReceiver
+import io.bqj6666.capsulelite.MainActivity
+import io.bqj6666.capsulelite.R
+import io.bqj6666.capsulelite.data.CapsuleStore
+import io.bqj6666.capsulelite.data.OtpItem
+import io.bqj6666.capsulelite.data.ParcelItem
+import io.bqj6666.capsulelite.data.TripItem
+import io.bqj6666.capsulelite.data.TripType
+import io.bqj6666.capsulelite.receiver.CapsuleActionReceiver
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale

@@ -4,7 +4,7 @@ plugins {
 }
 
 android {
-    namespace = "com.spark.capsulelite"
+    namespace = "io.bqj6666.capsulelite"
     compileSdk {
         version = release(36) {
             minorApiLevel = 1
@@ -12,11 +12,11 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.spark.capsulelite"
+        applicationId = "io.bqj6666.capsulelite"
         minSdk = 35
         targetSdk = 36
-        versionCode = 3
-        versionName = "1.0.2"
+        versionCode = 4
+        versionName = "1.1.0"
     }
 
     val debugKeyStore = rootProject.file(
