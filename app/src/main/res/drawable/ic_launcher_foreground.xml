@@ -1,0 +1,19 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Centered inside official 66dp safe zone (21..87) -->
+    <!-- Outer pill capsule -->
+    <path
+        android:fillColor="#0B57D0"
+        android:pathData="M36,41h36c7.18,0 13,5.82 13,13s-5.82,13 -13,13h-36c-7.18,0 -13,-5.82 -13,-13s5.82,-13 13,-13z" />
+    <!-- Left live pulse dot -->
+    <path
+        android:fillColor="#D3E3FD"
+        android:pathData="M36,47.5a6.5,6.5 0 1,0 0,13a6.5,6.5 0 1,0 0,-13z" />
+    <!-- Right status bar track -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M49,51h23c1.66,0 3,1.34 3,3s-1.34,3 -3,3h-23c-1.66,0 -3,-1.34 -3,-3s1.34,-3 3,-3z" />
+</vector>

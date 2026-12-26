@@ -1,0 +1,2 @@
+-keep class com.spark.capsulelite.** { *; }
+-dontwarn kotlin.**

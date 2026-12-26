@@ -1,0 +1,94 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- 原生实况通知 (Android 16+ Live Updates) -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS" />
+
+    <!-- 本地日历行程读取 -->
+    <uses-permission android:name="android.permission.READ_CALENDAR" />
+
+    <!-- 短信监听与历史扫描（快递取件码 / 验证码） -->
+    <uses-permission android:name="android.permission.RECEIVE_SMS" />
+    <uses-permission android:name="android.permission.READ_SMS" />
+
+    <!-- 基本后台保活 -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+
+    <!-- 包可见性：允许通知按钮直达铁路 12306 与航旅纵横 -->
+    <queries>
+        <package android:name="com.MobileTicket" />
+        <package android:name="com.umetrip.android.msky.app" />
+    </queries>
+
+    <application
+        android:name=".CapsuleApp"
+        android:allowBackup="true"
+        android:icon="@mipmap/ic_launcher"
+        android:label="CapsuleLite"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:supportsRtl="true"
+        android:theme="@android:style/Theme.Material.Light.NoActionBar">
+
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:launchMode="singleTask">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!-- 保活与调度前台服务 -->
+        <service
+            android:name=".service.CapsuleKeepAliveService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Monitor local calendar travel events and SMS pickup/OTP codes for Android Live Updates." />
+        </service>
+
+        <!-- 短信广播监听 -->
+        <receiver
+            android:name=".receiver.SmsEventReceiver"
+            android:exported="true"
+            android:permission="android.permission.BROADCAST_SMS">
+            <intent-filter android:priority="999">
+                <action android:name="android.provider.Telephony.SMS_RECEIVED" />
+            </intent-filter>
+        </receiver>
+
+        <!-- 通知操作按钮（复制验证码 / 标记已取 / 结束行程） -->
+        <receiver
+            android:name=".receiver.CapsuleActionReceiver"
+            android:exported="false" />
+
+        <!-- 开机自启与更新重启 -->
+        <receiver
+            android:name=".receiver.BootKeepAliveReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+
+        <!-- Shell / DroidBridge 控制接口：仅允许 Root 或拥有 WRITE_SECURE_SETTINGS 的 Shell 调用 -->
+        <receiver
+            android:name=".receiver.ShellControlReceiver"
+            android:exported="true"
+            android:permission="android.permission.WRITE_SECURE_SETTINGS">
+            <intent-filter>
+                <action android:name="com.spark.capsulelite.CONTROL" />
+            </intent-filter>
+        </receiver>
+
+    </application>
+</manifest>
