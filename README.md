@@ -2,7 +2,7 @@
 
 面向 Android 16+ 与 Wear OS 7 的轻量级原生 Live Updates（实时更新）胶囊通知工具，采用官方 Material 3 Expressive (MD3e) 组件构建，无联网权限，纯本地运行。
 
-包名：`io.bqj6666.capsulelite`
+包名：`io.github.bqj6666.capsulelite`
 
 ## 核心功能
 
@@ -26,8 +26,11 @@
 
 ## 更新记录
 
+### v1.1.1
+- 规范包名为 `io.github.bqj6666.capsulelite`（Shell 控制广播 Action 同步更新为 `io.github.bqj6666.capsulelite.CONTROL`）。
+
 ### v1.1.0
-- 包名调整为 `io.bqj6666.capsulelite`（首次升级请卸载旧版 `com.spark.capsulelite` 后再安装并重新授权）。
+- 包名调整为 `io.github.bqj6666.capsulelite`（首次升级请卸载旧版 `com.spark.capsulelite` 后再安装并重新授权）。
 - 新增「拦截已识别短信原通知」开关与 `SmsNotifListenerService`，支持 Root 一键启用或手动授予通知使用权。
 - 新增「历史」标签页，持久化记录行程历史、通知历史与拦截记录（验证码自动脱敏）。
 

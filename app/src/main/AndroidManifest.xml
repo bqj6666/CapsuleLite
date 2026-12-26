@@ -97,7 +97,7 @@
             android:exported="true"
             android:permission="android.permission.WRITE_SECURE_SETTINGS">
             <intent-filter>
-                <action android:name="io.bqj6666.capsulelite.CONTROL" />
+                <action android:name="io.github.bqj6666.capsulelite.CONTROL" />
             </intent-filter>
         </receiver>
 

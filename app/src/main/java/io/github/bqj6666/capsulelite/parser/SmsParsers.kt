@@ -1,12 +1,12 @@
-package io.bqj6666.capsulelite.parser
+package io.github.bqj6666.capsulelite.parser
 
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
 import android.net.Uri
 import androidx.core.content.ContextCompat
-import io.bqj6666.capsulelite.data.OtpItem
-import io.bqj6666.capsulelite.data.ParcelItem
+import io.github.bqj6666.capsulelite.data.OtpItem
+import io.github.bqj6666.capsulelite.data.ParcelItem
 import java.util.UUID
 
 object SmsParsers {

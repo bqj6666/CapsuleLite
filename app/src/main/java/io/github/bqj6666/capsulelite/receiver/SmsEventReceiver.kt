@@ -1,13 +1,13 @@
-package io.bqj6666.capsulelite.receiver
+package io.github.bqj6666.capsulelite.receiver
 
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.provider.Telephony
-import io.bqj6666.capsulelite.data.CapsuleStore
-import io.bqj6666.capsulelite.notify.CapsuleNotificationEngine
-import io.bqj6666.capsulelite.parser.SmsParsers
-import io.bqj6666.capsulelite.service.CapsuleKeepAliveService
+import io.github.bqj6666.capsulelite.data.CapsuleStore
+import io.github.bqj6666.capsulelite.notify.CapsuleNotificationEngine
+import io.github.bqj6666.capsulelite.parser.SmsParsers
+import io.github.bqj6666.capsulelite.service.CapsuleKeepAliveService
 
 class SmsEventReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {

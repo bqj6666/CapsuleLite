@@ -1,18 +1,18 @@
-package io.bqj6666.capsulelite.receiver
+package io.github.bqj6666.capsulelite.receiver
 
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.util.Log
-import io.bqj6666.capsulelite.data.CapsuleStore
-import io.bqj6666.capsulelite.data.OtpItem
-import io.bqj6666.capsulelite.data.ParcelItem
-import io.bqj6666.capsulelite.data.TripItem
-import io.bqj6666.capsulelite.data.TripType
-import io.bqj6666.capsulelite.notify.CapsuleNotificationEngine
-import io.bqj6666.capsulelite.parser.CalendarTripScanner
-import io.bqj6666.capsulelite.parser.SmsParsers
-import io.bqj6666.capsulelite.service.CapsuleKeepAliveService
+import io.github.bqj6666.capsulelite.data.CapsuleStore
+import io.github.bqj6666.capsulelite.data.OtpItem
+import io.github.bqj6666.capsulelite.data.ParcelItem
+import io.github.bqj6666.capsulelite.data.TripItem
+import io.github.bqj6666.capsulelite.data.TripType
+import io.github.bqj6666.capsulelite.notify.CapsuleNotificationEngine
+import io.github.bqj6666.capsulelite.parser.CalendarTripScanner
+import io.github.bqj6666.capsulelite.parser.SmsParsers
+import io.github.bqj6666.capsulelite.service.CapsuleKeepAliveService
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Locale
@@ -21,8 +21,8 @@ import java.util.UUID
 /**
  * Shell / DroidBridge 控制接口：
  * 示例：
- *   am broadcast -a io.bqj6666.capsulelite.CONTROL -n io.bqj6666.capsulelite/.receiver.ShellControlReceiver --es cmd sync_calendar
- *   am broadcast -a io.bqj6666.capsulelite.CONTROL -n io.bqj6666.capsulelite/.receiver.ShellControlReceiver \
+ *   am broadcast -a io.github.bqj6666.capsulelite.CONTROL -n io.github.bqj6666.capsulelite/.receiver.ShellControlReceiver --es cmd sync_calendar
+ *   am broadcast -a io.github.bqj6666.capsulelite.CONTROL -n io.github.bqj6666.capsulelite/.receiver.ShellControlReceiver \
  *     --es cmd push_trip --es type train --es code G1234 --es route "北京南 → 上海虹桥" --es detail "05车08A" --es start "2026-12-26 20:30" --es end "2026-12-26 23:00"
  */
 class ShellControlReceiver : BroadcastReceiver() {
@@ -155,6 +155,6 @@ class ShellControlReceiver : BroadcastReceiver() {
 
     companion object {
         const val TAG = "CapsuleLiteCLI"
-        const val ACTION_CONTROL = "io.bqj6666.capsulelite.CONTROL"
+        const val ACTION_CONTROL = "io.github.bqj6666.capsulelite.CONTROL"
     }
 }

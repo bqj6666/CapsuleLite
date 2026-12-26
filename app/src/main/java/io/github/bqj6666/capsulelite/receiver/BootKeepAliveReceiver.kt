@@ -1,10 +1,10 @@
-package io.bqj6666.capsulelite.receiver
+package io.github.bqj6666.capsulelite.receiver
 
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import io.bqj6666.capsulelite.data.CapsuleStore
-import io.bqj6666.capsulelite.service.CapsuleKeepAliveService
+import io.github.bqj6666.capsulelite.data.CapsuleStore
+import io.github.bqj6666.capsulelite.service.CapsuleKeepAliveService
 
 class BootKeepAliveReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {

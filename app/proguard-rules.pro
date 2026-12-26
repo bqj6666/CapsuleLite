@@ -1,2 +1,2 @@
--keep class io.bqj6666.capsulelite.** { *; }
+-keep class io.github.bqj6666.capsulelite.** { *; }
 -dontwarn kotlin.**

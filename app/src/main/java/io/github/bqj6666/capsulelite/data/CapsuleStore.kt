@@ -1,4 +1,4 @@
-package io.bqj6666.capsulelite.data
+package io.github.bqj6666.capsulelite.data
 
 import android.content.Context
 import kotlinx.coroutines.flow.MutableStateFlow

@@ -1,4 +1,4 @@
-package io.bqj6666.capsulelite.service
+package io.github.bqj6666.capsulelite.service
 
 import android.app.Notification
 import android.content.ComponentName
@@ -7,8 +7,8 @@ import android.provider.Settings
 import android.provider.Telephony
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
-import io.bqj6666.capsulelite.data.CapsuleStore
-import io.bqj6666.capsulelite.parser.SmsParsers
+import io.github.bqj6666.capsulelite.data.CapsuleStore
+import io.github.bqj6666.capsulelite.parser.SmsParsers
 
 /**
  * 监听系统短信应用通知，在 CapsuleLite 已识别到取件码/验证码时自动撤回原短信通知，

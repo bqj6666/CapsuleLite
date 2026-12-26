@@ -1,4 +1,4 @@
-package io.bqj6666.capsulelite.ui
+package io.github.bqj6666.capsulelite.ui
 
 import android.Manifest
 import android.content.Context
@@ -85,20 +85,20 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
-import io.bqj6666.capsulelite.data.AppPrefs
-import io.bqj6666.capsulelite.data.CapsuleStore
-import io.bqj6666.capsulelite.data.NotifHistoryItem
-import io.bqj6666.capsulelite.data.TripHistoryItem
-import io.bqj6666.capsulelite.data.OtpItem
-import io.bqj6666.capsulelite.data.ParcelItem
-import io.bqj6666.capsulelite.data.TripItem
-import io.bqj6666.capsulelite.data.TripType
-import io.bqj6666.capsulelite.notify.CapsuleNotificationEngine
-import io.bqj6666.capsulelite.parser.CalendarTripScanner
-import io.bqj6666.capsulelite.parser.SmsParsers
-import io.bqj6666.capsulelite.root.RootHelper
-import io.bqj6666.capsulelite.service.CapsuleKeepAliveService
-import io.bqj6666.capsulelite.service.SmsNotifListenerService
+import io.github.bqj6666.capsulelite.data.AppPrefs
+import io.github.bqj6666.capsulelite.data.CapsuleStore
+import io.github.bqj6666.capsulelite.data.NotifHistoryItem
+import io.github.bqj6666.capsulelite.data.TripHistoryItem
+import io.github.bqj6666.capsulelite.data.OtpItem
+import io.github.bqj6666.capsulelite.data.ParcelItem
+import io.github.bqj6666.capsulelite.data.TripItem
+import io.github.bqj6666.capsulelite.data.TripType
+import io.github.bqj6666.capsulelite.notify.CapsuleNotificationEngine
+import io.github.bqj6666.capsulelite.parser.CalendarTripScanner
+import io.github.bqj6666.capsulelite.parser.SmsParsers
+import io.github.bqj6666.capsulelite.root.RootHelper
+import io.github.bqj6666.capsulelite.service.CapsuleKeepAliveService
+import io.github.bqj6666.capsulelite.service.SmsNotifListenerService
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -719,13 +719,13 @@ private fun ControlTab(
                     Text(
                         text = """
                         # 强制同步日历
-                        am broadcast -a io.bqj6666.capsulelite.CONTROL -n io.bqj6666.capsulelite/.receiver.ShellControlReceiver --es cmd sync_calendar
+                        am broadcast -a io.github.bqj6666.capsulelite.CONTROL -n io.github.bqj6666.capsulelite/.receiver.ShellControlReceiver --es cmd sync_calendar
 
                         # 推送列车/航班胶囊
-                        am broadcast -a io.bqj6666.capsulelite.CONTROL -n io.bqj6666.capsulelite/.receiver.ShellControlReceiver --es cmd push_trip --es type train --es code G1234 --es route "北京南 → 上海虹桥" --es detail "05车08A" --es start "2026-12-26 20:30" --es end "2026-12-26 23:00"
+                        am broadcast -a io.github.bqj6666.capsulelite.CONTROL -n io.github.bqj6666.capsulelite/.receiver.ShellControlReceiver --es cmd push_trip --es type train --es code G1234 --es route "北京南 → 上海虹桥" --es detail "05车08A" --es start "2026-12-26 20:30" --es end "2026-12-26 23:00"
 
                         # 导出状态 JSON (status.json)
-                        am broadcast -a io.bqj6666.capsulelite.CONTROL -n io.bqj6666.capsulelite/.receiver.ShellControlReceiver --es cmd status
+                        am broadcast -a io.github.bqj6666.capsulelite.CONTROL -n io.github.bqj6666.capsulelite/.receiver.ShellControlReceiver --es cmd status
                         """.trimIndent(),
                         style = MaterialTheme.typography.bodySmall,
                         fontFamily = FontFamily.Monospace,

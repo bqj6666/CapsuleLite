@@ -1,4 +1,4 @@
-package io.bqj6666.capsulelite.root
+package io.github.bqj6666.capsulelite.root
 
 import android.content.Context
 import kotlinx.coroutines.Dispatchers
