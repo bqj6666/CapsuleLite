@@ -1,7 +1,9 @@
 package io.github.bqj6666.capsulelite.ui
 
 import android.Manifest
+import android.content.ComponentName
 import android.content.Context
+import android.content.pm.PackageManager
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
@@ -17,6 +19,8 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -34,7 +38,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.AdminPanelSettings
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Block
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.rounded.DeleteForever
@@ -50,6 +56,7 @@ import androidx.compose.material.icons.rounded.PrivacyTip
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Terminal
 import androidx.compose.material.icons.rounded.Train
+import androidx.compose.material.icons.rounded.Rule
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Update
 import androidx.compose.material.icons.rounded.WarningAmber
@@ -70,7 +77,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.InputChip
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
@@ -106,7 +115,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.bqj6666.capsulelite.BuildConfig
 import io.github.bqj6666.capsulelite.data.AppPrefs
+import androidx.core.content.ContextCompat
 import io.github.bqj6666.capsulelite.data.CapsuleStore
+import io.github.bqj6666.capsulelite.data.CustomRules
 import io.github.bqj6666.capsulelite.data.NotifHistoryItem
 import io.github.bqj6666.capsulelite.data.OtpItem
 import io.github.bqj6666.capsulelite.data.ParcelItem
@@ -174,6 +185,7 @@ fun CapsuleHomeScreen() {
 
     var selectedTab by remember { mutableIntStateOf(0) }
     var showAboutPage by remember { mutableStateOf(false) }
+    var showRulesPage by remember { mutableStateOf(false) }
     var rootAvailable by remember { mutableStateOf<Boolean?>(null) }
     var rootStatusMsg by remember { mutableStateOf("") }
     var permTick by remember { mutableIntStateOf(0) }
@@ -202,6 +214,17 @@ fun CapsuleHomeScreen() {
         return
     }
 
+    if (showRulesPage) {
+        BackHandler { showRulesPage = false }
+        RulesScreen(
+            context = context,
+            customRules = prefs.customRules,
+            onBack = { showRulesPage = false },
+            onRequestConfirm = { pendingDialog = it }
+        )
+        return
+    }
+
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
 
     Scaffold(
@@ -209,7 +232,7 @@ fun CapsuleHomeScreen() {
         containerColor = MaterialTheme.colorScheme.surfaceContainer,
         topBar = {
             LargeTopAppBar(
-                colors = TopAppBarDefaults.largeTopAppBarColors(
+                colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.surfaceContainer,
                     scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh
                 ),
@@ -320,17 +343,25 @@ fun CapsuleHomeScreen() {
                     rootAvailable = rootAvailable,
                     rootStatusMsg = rootStatusMsg,
                     onOpenAbout = { showAboutPage = true },
+                    onOpenRules = { showRulesPage = true },
                     onRefreshStatus = { permTick++ },
                     onRequestPerms = {
-                        val list = mutableListOf(
+                        val all = mutableListOf(
                             Manifest.permission.READ_CALENDAR,
                             Manifest.permission.RECEIVE_SMS,
                             Manifest.permission.READ_SMS
                         )
                         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                            list.add(Manifest.permission.POST_NOTIFICATIONS)
+                            all.add(Manifest.permission.POST_NOTIFICATIONS)
                         }
-                        permLauncher.launch(list.toTypedArray())
+                        val missing = all.filter {
+                            ContextCompat.checkSelfPermission(context, it) != PackageManager.PERMISSION_GRANTED
+                        }
+                        if (missing.isEmpty()) {
+                            Toast.makeText(context, "日历、短信与通知权限已全部授予", Toast.LENGTH_SHORT).show()
+                        } else {
+                            permLauncher.launch(missing.toTypedArray())
+                        }
                     },
                     onRootGrant = {
                         scope.launch {
@@ -1059,6 +1090,7 @@ private fun ControlTab(
     rootAvailable: Boolean?,
     rootStatusMsg: String,
     onOpenAbout: () -> Unit,
+    onOpenRules: () -> Unit,
     onRefreshStatus: () -> Unit,
     onRequestPerms: () -> Unit,
     onRootGrant: () -> Unit
@@ -1110,29 +1142,56 @@ private fun ControlTab(
                         Button(onClick = onRootGrant) { Text("Root 一键全权") }
                         FilledTonalButton(onClick = onRequestPerms) { Text("常规授权") }
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    @OptIn(ExperimentalLayoutApi::class)
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
                         OutlinedButton(onClick = {
-                            runCatching {
-                                context.startActivity(
-                                    Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
+                            openSettingsSafely(
+                                context,
+                                Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                                    data = Uri.parse("package:${context.packageName}")
+                                }
+                            )
+                        }) { Text("应用权限页") }
+                        OutlinedButton(onClick = {
+                            val batteryIntents = if (ignoringBattery) {
+                                arrayOf(
+                                    Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS),
+                                    Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
                                         data = Uri.parse("package:${context.packageName}")
                                     }
                                 )
-                            }
-                        }) { Text("电池白名单") }
-                        OutlinedButton(onClick = {
-                            runCatching {
-                                context.startActivity(
-                                    Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
-                                        putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
-                                    }
+                            } else {
+                                arrayOf(
+                                    Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
+                                        data = Uri.parse("package:${context.packageName}")
+                                    },
+                                    Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
                                 )
                             }
+                            openSettingsSafely(context, *batteryIntents)
+                        }) { Text("电池白名单") }
+                        OutlinedButton(onClick = {
+                            openSettingsSafely(
+                                context,
+                                Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
+                                    putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+                                    putExtra("app_package", context.packageName)
+                                    putExtra("app_uid", context.applicationInfo.uid)
+                                }
+                            )
                         }) { Text("实况通知") }
                         OutlinedButton(onClick = {
-                            runCatching {
-                                context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
-                            }
+                            val cn = ComponentName(context, SmsNotifListenerService::class.java).flattenToString()
+                            openSettingsSafely(
+                                context,
+                                Intent(Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS).apply {
+                                    putExtra(Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME, cn)
+                                },
+                                Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
+                            )
                         }) { Text("通知使用权") }
                     }
                 }
@@ -1218,10 +1277,50 @@ private fun ControlTab(
         }
 
         item {
+            val totalCustomCount = prefs.customRules.let {
+                it.trainKeywords.size + it.flightKeywords.size +
+                    it.otpKeywords.size + it.otpExclusions.size +
+                    it.parcelKeywords.size + it.parcelExclusions.size
+            }
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                SectionLabel("接口与关于")
+                SectionLabel("规则、接口与关于")
                 Surface(
-                    shape = expressiveGroupShape(0, 2),
+                    shape = expressiveGroupShape(0, 3),
+                    color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { onOpenRules() }
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        ExpressiveIconBadge(
+                            icon = Icons.Rounded.Rule,
+                            containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                            contentColor = MaterialTheme.colorScheme.onSecondaryContainer
+                        )
+                        Spacer(Modifier.width(12.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("识别规则与自定义关键字", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                            Text(
+                                "查看内置规则 · 已添加 $totalCustomCount 个自定义关键词",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Icon(
+                            Icons.AutoMirrored.Rounded.OpenInNew,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
+                Surface(
+                    shape = expressiveGroupShape(1, 3),
                     color = MaterialTheme.colorScheme.surfaceContainerLowest,
                     modifier = Modifier.fillMaxWidth()
                 ) {
@@ -1246,7 +1345,7 @@ private fun ControlTab(
                     }
                 }
                 Surface(
-                    shape = expressiveGroupShape(1, 2),
+                    shape = expressiveGroupShape(2, 3),
                     color = MaterialTheme.colorScheme.surfaceContainerLowest,
                     modifier = Modifier
                         .fillMaxWidth()
@@ -1520,5 +1619,279 @@ private fun ToggleRow(label: String, checked: Boolean, onCheckedChange: (Boolean
     ) {
         Text(label, style = MaterialTheme.typography.bodyMedium)
         Switch(checked = checked, onCheckedChange = onCheckedChange)
+    }
+}
+
+
+private fun openSettingsSafely(context: Context, vararg intents: Intent) {
+    val fallback = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+        data = Uri.parse("package:${context.packageName}")
+    }
+    for (intent in intents.toList() + fallback) {
+        val launched = runCatching {
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            context.startActivity(intent)
+        }.isSuccess
+        if (launched) return
+    }
+    Toast.makeText(context, "无法打开系统设置页，请手动在系统设置中查找 CapsuleLite", Toast.LENGTH_SHORT).show()
+}
+
+private enum class RuleCategory(val label: String, val hint: String, val builtinSummary: String) {
+    TRAIN(
+        label = "火车行程关键词",
+        hint = "例如：城际铁路、购票成功、出票",
+        builtinSummary = "内置：G/D/C/Z/T/K/S/Y/L 车次正则 + 12306/高铁/动车/检票口/候车室/站台 等 20 词"
+    ),
+    FLIGHT(
+        label = "航班行程关键词",
+        hint = "例如：值机提醒、电子客票、摆渡车",
+        builtinSummary = "内置：60+ 国内外航司 IATA 航班号正则 + 航班/登机口/航站楼/航旅纵横/飞常准 等 17 词"
+    ),
+    OTP(
+        label = "验证码触发关键词",
+        hint = "例如：临时密码、二次验证、登录口令",
+        builtinSummary = "内置：优先上下文提取（避开尾号/卡号/【12306】签名）+ 验证码/动态密码/安全码/OTP/2FA 等 23 词"
+    ),
+    OTP_EXCLUDE(
+        label = "验证码排除关键词",
+        hint = "例如：营销、退订、客服电话",
+        builtinSummary = "内置：取件码/取货码/提货码/快递/驿站/丰巢/菜鸟/货架 等 10 词"
+    ),
+    PARCEL(
+        label = "快递取件触发关键词",
+        hint = "例如：小兵驿站、代收柜、快递站",
+        builtinSummary = "内置：货架号/取件码正则 + 菜鸟/丰巢/兔喜/近邻宝/速递易/熊猫快收 等 17 词"
+    ),
+    PARCEL_EXCLUDE(
+        label = "快递取件排除关键词",
+        hint = "例如：退货码、寄件预约",
+        builtinSummary = "内置：寄件码/上门取件/来收件/已签收/已放家门口/尾号 等 6 词"
+    )
+}
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@Composable
+private fun RulesScreen(
+    context: Context,
+    customRules: CustomRules,
+    onBack: () -> Unit,
+    onRequestConfirm: (ConfirmDialogState) -> Unit
+) {
+    var addingCategory by remember { mutableStateOf<RuleCategory?>(null) }
+    var inputText by remember { mutableStateOf("") }
+
+    fun getList(cat: RuleCategory): List<String> = when (cat) {
+        RuleCategory.TRAIN -> customRules.trainKeywords
+        RuleCategory.FLIGHT -> customRules.flightKeywords
+        RuleCategory.OTP -> customRules.otpKeywords
+        RuleCategory.OTP_EXCLUDE -> customRules.otpExclusions
+        RuleCategory.PARCEL -> customRules.parcelKeywords
+        RuleCategory.PARCEL_EXCLUDE -> customRules.parcelExclusions
+    }
+
+    fun updateList(cat: RuleCategory, transform: (List<String>) -> List<String>) {
+        CapsuleStore.updatePrefs { p ->
+            val r = p.customRules
+            val updated = when (cat) {
+                RuleCategory.TRAIN -> r.copy(trainKeywords = transform(r.trainKeywords))
+                RuleCategory.FLIGHT -> r.copy(flightKeywords = transform(r.flightKeywords))
+                RuleCategory.OTP -> r.copy(otpKeywords = transform(r.otpKeywords))
+                RuleCategory.OTP_EXCLUDE -> r.copy(otpExclusions = transform(r.otpExclusions))
+                RuleCategory.PARCEL -> r.copy(parcelKeywords = transform(r.parcelKeywords))
+                RuleCategory.PARCEL_EXCLUDE -> r.copy(parcelExclusions = transform(r.parcelExclusions))
+            }
+            p.copy(customRules = updated)
+        }
+    }
+
+    val totalCustom = RuleCategory.entries.sumOf { getList(it).size }
+
+    Scaffold(
+        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        topBar = {
+            TopAppBar(
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceContainer
+                ),
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "返回")
+                    }
+                },
+                title = { Text("识别规则与关键字", fontWeight = FontWeight.Bold) },
+                actions = {
+                    if (totalCustom > 0) {
+                        TextButton(onClick = {
+                            onRequestConfirm(
+                                ConfirmDialogState(
+                                    title = "清空全部自定义关键字？",
+                                    message = "确定要清除已添加的全部 $totalCustom 个自定义关键字，仅保留内置识别规则吗？",
+                                    confirmLabel = "确认清空",
+                                    onConfirm = {
+                                        CapsuleStore.updatePrefs { it.copy(customRules = CustomRules()) }
+                                        Toast.makeText(context, "已清空自定义关键字", Toast.LENGTH_SHORT).show()
+                                    }
+                                )
+                            )
+                        }) {
+                            Text("重置")
+                        }
+                    }
+                }
+            )
+        }
+    ) { innerPadding ->
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding),
+            contentPadding = PaddingValues(16.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            item {
+                Surface(
+                    shape = RoundedCornerShape(24.dp),
+                    color = MaterialTheme.colorScheme.primaryContainer,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 12.dp)
+                ) {
+                    Column(modifier = Modifier.padding(18.dp)) {
+                        Text(
+                            text = "自定义关键词即时生效",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer
+                        )
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            text = "自定义词会与内置正则和关键词叠加生效（不区分大小写）。添加多个关键词时可用逗号或空格分隔。",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f)
+                        )
+                    }
+                }
+            }
+
+            val categories = RuleCategory.entries
+            categories.forEachIndexed { idx, cat ->
+                val list = getList(cat)
+                item(key = cat.name) {
+                    Surface(
+                        shape = expressiveGroupShape(idx, categories.size),
+                        color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(modifier = Modifier.padding(16.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "${cat.label} (${list.size})",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                AssistChip(
+                                    onClick = {
+                                        inputText = ""
+                                        addingCategory = cat
+                                    },
+                                    leadingIcon = {
+                                        Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    },
+                                    label = { Text("添加") }
+                                )
+                            }
+                            Text(
+                                text = cat.builtinSummary,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            if (list.isNotEmpty()) {
+                                Spacer(Modifier.height(8.dp))
+                                FlowRow(
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    list.forEach { kw ->
+                                        InputChip(
+                                            selected = false,
+                                            onClick = {
+                                                onRequestConfirm(
+                                                    ConfirmDialogState(
+                                                        title = "删除自定义关键词？",
+                                                        message = "确定从「${cat.label}」中移除关键词「$kw」吗？",
+                                                        confirmLabel = "确认删除",
+                                                        onConfirm = {
+                                                            updateList(cat) { cur -> cur.filterNot { it == kw } }
+                                                        }
+                                                    )
+                                                )
+                                            },
+                                            label = { Text(kw) },
+                                            trailingIcon = {
+                                                Icon(
+                                                    Icons.Rounded.Close,
+                                                    contentDescription = "删除",
+                                                    modifier = Modifier.size(16.dp)
+                                                )
+                                            }
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    addingCategory?.let { cat ->
+        AlertDialog(
+            onDismissRequest = { addingCategory = null },
+            shape = RoundedCornerShape(28.dp),
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            title = { Text("添加${cat.label}", fontWeight = FontWeight.SemiBold) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = cat.hint,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    OutlinedTextField(
+                        value = inputText,
+                        onValueChange = { inputText = it },
+                        placeholder = { Text("多个词用逗号或空格分隔") },
+                        singleLine = false,
+                        maxLines = 3,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            },
+            confirmButton = {
+                Button(onClick = {
+                    val tokens = inputText.split(',', '，', ';', '；', '\n', ' ')
+                        .map { it.trim() }
+                        .filter { it.isNotEmpty() }
+                    if (tokens.isNotEmpty()) {
+                        updateList(cat) { cur -> (cur + tokens).distinct() }
+                        Toast.makeText(context, "已添加 ${tokens.size} 个关键词", Toast.LENGTH_SHORT).show()
+                    }
+                    addingCategory = null
+                }) {
+                    Text("保存")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { addingCategory = null }) {
+                    Text("取消")
+                }
+            }
+        )
     }
 }

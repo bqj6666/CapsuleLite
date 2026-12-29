@@ -58,6 +58,15 @@ data class NotifHistoryItem(
     val timestamp: Long
 )
 
+data class CustomRules(
+    val trainKeywords: List<String> = emptyList(),
+    val flightKeywords: List<String> = emptyList(),
+    val otpKeywords: List<String> = emptyList(),
+    val otpExclusions: List<String> = emptyList(),
+    val parcelKeywords: List<String> = emptyList(),
+    val parcelExclusions: List<String> = emptyList()
+)
+
 data class AppPrefs(
     val calendarEnabled: Boolean = true,
     val parcelEnabled: Boolean = true,
@@ -65,7 +74,8 @@ data class AppPrefs(
     val leadMinutes: Int = 60,
     val otpTimeoutMinutes: Int = 5,
     val keepAliveEnabled: Boolean = true,
-    val suppressSmsNotif: Boolean = false
+    val suppressSmsNotif: Boolean = false,
+    val customRules: CustomRules = CustomRules()
 )
 
 object CapsuleStore {
@@ -120,6 +130,40 @@ object CapsuleStore {
         }
     }
 
+
+    private fun parseCustomRules(obj: JSONObject?): CustomRules {
+        if (obj == null) return CustomRules()
+        fun arr(key: String): List<String> {
+            val a = obj.optJSONArray(key) ?: return emptyList()
+            return buildList {
+                for (i in 0 until a.length()) {
+                    val v = a.optString(i).trim()
+                    if (v.isNotEmpty()) add(v)
+                }
+            }
+        }
+        return CustomRules(
+            trainKeywords = arr("trainKeywords"),
+            flightKeywords = arr("flightKeywords"),
+            otpKeywords = arr("otpKeywords"),
+            otpExclusions = arr("otpExclusions"),
+            parcelKeywords = arr("parcelKeywords"),
+            parcelExclusions = arr("parcelExclusions")
+        )
+    }
+
+    private fun serializeCustomRules(r: CustomRules): JSONObject {
+        fun toArr(list: List<String>) = JSONArray().apply { list.forEach { put(it) } }
+        return JSONObject().apply {
+            put("trainKeywords", toArr(r.trainKeywords))
+            put("flightKeywords", toArr(r.flightKeywords))
+            put("otpKeywords", toArr(r.otpKeywords))
+            put("otpExclusions", toArr(r.otpExclusions))
+            put("parcelKeywords", toArr(r.parcelKeywords))
+            put("parcelExclusions", toArr(r.parcelExclusions))
+        }
+    }
+
     private fun sp() = appContext.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
 
     private fun loadAll() {
@@ -134,7 +178,8 @@ object CapsuleStore {
                     leadMinutes = o.optInt("leadMinutes", 60).coerceIn(10, 360),
                     otpTimeoutMinutes = o.optInt("otpTimeoutMinutes", 5).coerceIn(1, 30),
                     keepAliveEnabled = o.optBoolean("keepAliveEnabled", true),
-                    suppressSmsNotif = o.optBoolean("suppressSmsNotif", false)
+                    suppressSmsNotif = o.optBoolean("suppressSmsNotif", false),
+                    customRules = parseCustomRules(o.optJSONObject("customRules"))
                 )
             }
         }
@@ -372,6 +417,7 @@ object CapsuleStore {
             put("otpTimeoutMinutes", next.otpTimeoutMinutes)
             put("keepAliveEnabled", next.keepAliveEnabled)
             put("suppressSmsNotif", next.suppressSmsNotif)
+            put("customRules", serializeCustomRules(next.customRules))
         }
         sp().edit().putString(KEY_PREFS, o.toString()).apply()
     }

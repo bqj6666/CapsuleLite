@@ -15,8 +15,8 @@ android {
         applicationId = "io.github.bqj6666.capsulelite"
         minSdk = 35
         targetSdk = 36
-        versionCode = 6
-        versionName = "1.2.0"
+        versionCode = 7
+        versionName = "1.3.0"
     }
 
     val debugKeyStore = rootProject.file(
