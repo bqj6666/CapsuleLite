@@ -26,6 +26,11 @@
 
 ## 更新记录
 
+### v1.2.0
+- 界面全面对齐 Material 3 Expressive（MD3e）规范：采用 `surfaceContainer` 层次画布、分组圆角卡片（24dp/6dp）、圆形图标徽章与分段筛选器。
+- 新增「关于 CapsuleLite」页面（顶栏信息图标及控制页底部均可进入），展示版本、包名、隐私说明与 GitHub 仓库/Releases 快捷入口。
+- 历史记录支持单条删除，且所有删除、隐藏与清空操作均加入二次确认弹窗。
+
 ### v1.1.1
 - 规范包名为 `io.github.bqj6666.capsulelite`（Shell 控制广播 Action 同步更新为 `io.github.bqj6666.capsulelite.CONTROL`）。
 

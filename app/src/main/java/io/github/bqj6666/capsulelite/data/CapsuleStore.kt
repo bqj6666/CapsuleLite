@@ -312,6 +312,18 @@ object CapsuleStore {
         persistNotifHistory(next)
     }
 
+    fun removeTripHistory(id: String) {
+        val next = _tripHistory.value.filterNot { it.id == id }
+        _tripHistory.value = next
+        persistTripHistory(next)
+    }
+
+    fun removeNotifHistory(id: String) {
+        val next = _notifHistory.value.filterNot { it.id == id }
+        _notifHistory.value = next
+        persistNotifHistory(next)
+    }
+
     fun clearTripHistory() {
         _tripHistory.value = emptyList()
         persistTripHistory(emptyList())
@@ -320,6 +332,14 @@ object CapsuleStore {
     fun clearNotifHistory() {
         _notifHistory.value = emptyList()
         persistNotifHistory(emptyList())
+    }
+
+    fun clearNotifHistoryFiltered(suppressedOnly: Boolean) {
+        val next = _notifHistory.value.filter {
+            if (suppressedOnly) it.category != "SUPPRESSED" else it.category == "SUPPRESSED"
+        }
+        _notifHistory.value = next
+        persistNotifHistory(next)
     }
 
     fun recordRecognizedSms(code: String, sender: String) {
