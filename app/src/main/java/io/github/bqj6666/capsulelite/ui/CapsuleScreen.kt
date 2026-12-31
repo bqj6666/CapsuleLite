@@ -10,10 +10,23 @@ import android.os.Build
 import android.os.PowerManager
 import android.provider.Settings
 import android.widget.Toast
-import androidx.activity.compose.BackHandler
+import androidx.activity.BackEventCompat
+import androidx.activity.compose.PredictiveBackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
@@ -56,7 +69,7 @@ import androidx.compose.material.icons.rounded.PrivacyTip
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Terminal
 import androidx.compose.material.icons.rounded.Train
-import androidx.compose.material.icons.rounded.Rule
+import androidx.compose.material.icons.automirrored.rounded.Rule
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Update
 import androidx.compose.material.icons.rounded.WarningAmber
@@ -97,6 +110,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -105,7 +119,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
@@ -130,6 +146,7 @@ import io.github.bqj6666.capsulelite.parser.SmsParsers
 import io.github.bqj6666.capsulelite.root.RootHelper
 import io.github.bqj6666.capsulelite.service.CapsuleKeepAliveService
 import io.github.bqj6666.capsulelite.service.SmsNotifListenerService
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -205,28 +222,9 @@ fun CapsuleHomeScreen() {
         }
     }
 
-    if (showAboutPage) {
-        BackHandler { showAboutPage = false }
-        AboutScreen(
-            context = context,
-            onBack = { showAboutPage = false }
-        )
-        return
-    }
-
-    if (showRulesPage) {
-        BackHandler { showRulesPage = false }
-        RulesScreen(
-            context = context,
-            customRules = prefs.customRules,
-            onBack = { showRulesPage = false },
-            onRequestConfirm = { pendingDialog = it }
-        )
-        return
-    }
-
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
 
+    Box(modifier = Modifier.fillMaxSize()) {
     Scaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         containerColor = MaterialTheme.colorScheme.surfaceContainer,
@@ -312,6 +310,19 @@ fun CapsuleHomeScreen() {
     ) { innerPadding ->
         AnimatedContent(
             targetState = selectedTab,
+            transitionSpec = {
+                val forward = targetState > initialState
+                val slideIn = slideInHorizontally(
+                    animationSpec = spring(dampingRatio = 0.88f, stiffness = Spring.StiffnessMediumLow)
+                ) { fullWidth -> if (forward) fullWidth / 5 else -fullWidth / 5 }
+                val slideOut = slideOutHorizontally(
+                    animationSpec = spring(dampingRatio = 0.9f, stiffness = Spring.StiffnessMediumLow)
+                ) { fullWidth -> if (forward) -fullWidth / 6 else fullWidth / 6 }
+                (slideIn + fadeIn(spring(stiffness = Spring.StiffnessMedium)) + scaleIn(
+                    initialScale = 0.97f,
+                    animationSpec = spring(dampingRatio = 0.88f, stiffness = Spring.StiffnessMediumLow)
+                )) togetherWith (slideOut + fadeOut(spring(stiffness = Spring.StiffnessMedium)))
+            },
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding),
@@ -376,6 +387,43 @@ fun CapsuleHomeScreen() {
             }
         }
     }
+
+    AnimatedVisibility(
+        visible = showRulesPage,
+        enter = slideInHorizontally(
+            animationSpec = spring(dampingRatio = 0.88f, stiffness = Spring.StiffnessMediumLow)
+        ) { it / 3 } + fadeIn(spring(stiffness = Spring.StiffnessMedium)),
+        exit = slideOutHorizontally(
+            animationSpec = spring(dampingRatio = 0.92f, stiffness = Spring.StiffnessMedium)
+        ) { it / 3 } + fadeOut(spring(stiffness = Spring.StiffnessMedium))
+    ) {
+        PredictiveBackContainer(onBack = { showRulesPage = false }) {
+            RulesScreen(
+                context = context,
+                customRules = prefs.customRules,
+                onBack = { showRulesPage = false },
+                onRequestConfirm = { pendingDialog = it }
+            )
+        }
+    }
+
+    AnimatedVisibility(
+        visible = showAboutPage,
+        enter = slideInHorizontally(
+            animationSpec = spring(dampingRatio = 0.88f, stiffness = Spring.StiffnessMediumLow)
+        ) { it / 3 } + fadeIn(spring(stiffness = Spring.StiffnessMedium)),
+        exit = slideOutHorizontally(
+            animationSpec = spring(dampingRatio = 0.92f, stiffness = Spring.StiffnessMedium)
+        ) { it / 3 } + fadeOut(spring(stiffness = Spring.StiffnessMedium))
+    ) {
+        PredictiveBackContainer(onBack = { showAboutPage = false }) {
+            AboutScreen(
+                context = context,
+                onBack = { showAboutPage = false }
+            )
+        }
+    }
+    } // end outer Box
 
     pendingDialog?.let { dialog ->
         AlertDialog(
@@ -548,7 +596,7 @@ private fun TripsTab(
                     } else {
                         MaterialTheme.colorScheme.surfaceContainerLowest
                     },
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth().animateItem()
                 ) {
                     Row(
                         modifier = Modifier
@@ -744,7 +792,7 @@ private fun ParcelsAndOtpTab(
                 Surface(
                     shape = expressiveGroupShape(idx, parcels.size),
                     color = MaterialTheme.colorScheme.surfaceContainerLowest,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth().animateItem()
                 ) {
                     Row(
                         modifier = Modifier
@@ -903,7 +951,7 @@ private fun HistoryTab(
                 Surface(
                     shape = expressiveGroupShape(idx, tripHistory.size),
                     color = MaterialTheme.colorScheme.surfaceContainerLowest,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth().animateItem()
                 ) {
                     Row(
                         modifier = Modifier
@@ -990,7 +1038,7 @@ private fun HistoryTab(
                 Surface(
                     shape = expressiveGroupShape(idx, filteredNotifs.size),
                     color = MaterialTheme.colorScheme.surfaceContainerLowest,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth().animateItem()
                 ) {
                     Row(
                         modifier = Modifier
@@ -1114,7 +1162,7 @@ private fun ControlTab(
                 color = MaterialTheme.colorScheme.tertiaryContainer,
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(modifier = Modifier.padding(20.dp).animateContentSize(spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow)), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Rounded.AdminPanelSettings, contentDescription = null)
                         Spacer(Modifier.width(8.dp))
@@ -1232,6 +1280,10 @@ private fun ControlTab(
                             }
                         }
                     },
+                    Triple("多胶囊冲突仲裁（验证码>行程>快递）", prefs.smartCapsuleArbitration) {
+                        CapsuleStore.updatePrefs { p -> p.copy(smartCapsuleArbitration = it) }
+                        CapsuleNotificationEngine.refreshAll(context, force = true)
+                    },
                     Triple("前台保活与划卡自恢复", prefs.keepAliveEnabled) {
                         CapsuleStore.updatePrefs { p -> p.copy(keepAliveEnabled = it) }
                         if (it) CapsuleKeepAliveService.start(context)
@@ -1298,7 +1350,7 @@ private fun ControlTab(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         ExpressiveIconBadge(
-                            icon = Icons.Rounded.Rule,
+                            icon = Icons.AutoMirrored.Rounded.Rule,
                             containerColor = MaterialTheme.colorScheme.secondaryContainer,
                             contentColor = MaterialTheme.colorScheme.onSecondaryContainer
                         )
@@ -1783,7 +1835,7 @@ private fun RulesScreen(
                         color = MaterialTheme.colorScheme.surfaceContainerLowest,
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Column(modifier = Modifier.padding(16.dp)) {
+                        Column(modifier = Modifier.padding(16.dp).animateContentSize(spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow))) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -1893,5 +1945,61 @@ private fun RulesScreen(
                 }
             }
         )
+    }
+}
+
+
+@Composable
+private fun PredictiveBackContainer(
+    onBack: () -> Unit,
+    content: @Composable () -> Unit
+) {
+    var rawProgress by remember { mutableFloatStateOf(0f) }
+    var swipeEdge by remember { mutableIntStateOf(BackEventCompat.EDGE_LEFT) }
+
+    val progress by animateFloatAsState(
+        targetValue = rawProgress,
+        animationSpec = spring(dampingRatio = 0.9f, stiffness = Spring.StiffnessMedium),
+        label = "predictive_back_progress"
+    )
+
+    PredictiveBackHandler { backEvents ->
+        try {
+            backEvents.collect { event ->
+                rawProgress = event.progress.coerceIn(0f, 1f)
+                swipeEdge = event.swipeEdge
+            }
+            rawProgress = 0f
+            onBack()
+        } catch (_: CancellationException) {
+            rawProgress = 0f
+        }
+    }
+
+    val scale = 1f - (progress * 0.10f)
+    val cornerRadius = (progress * 28f).dp
+    val scrimAlpha = (1f - progress) * 0.25f
+
+    Box(modifier = Modifier.fillMaxSize()) {
+        if (progress > 0.001f) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color.Black.copy(alpha = scrimAlpha))
+            )
+        }
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer {
+                    scaleX = scale
+                    scaleY = scale
+                    val sign = if (swipeEdge == BackEventCompat.EDGE_LEFT) 1f else -1f
+                    translationX = sign * progress * size.width * 0.08f
+                }
+                .clip(RoundedCornerShape(cornerRadius))
+        ) {
+            content()
+        }
     }
 }

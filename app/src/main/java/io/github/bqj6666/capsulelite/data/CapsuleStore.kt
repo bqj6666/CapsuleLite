@@ -75,6 +75,7 @@ data class AppPrefs(
     val otpTimeoutMinutes: Int = 5,
     val keepAliveEnabled: Boolean = true,
     val suppressSmsNotif: Boolean = false,
+    val smartCapsuleArbitration: Boolean = true,
     val customRules: CustomRules = CustomRules()
 )
 
@@ -179,6 +180,7 @@ object CapsuleStore {
                     otpTimeoutMinutes = o.optInt("otpTimeoutMinutes", 5).coerceIn(1, 30),
                     keepAliveEnabled = o.optBoolean("keepAliveEnabled", true),
                     suppressSmsNotif = o.optBoolean("suppressSmsNotif", false),
+                    smartCapsuleArbitration = o.optBoolean("smartCapsuleArbitration", true),
                     customRules = parseCustomRules(o.optJSONObject("customRules"))
                 )
             }
@@ -417,6 +419,7 @@ object CapsuleStore {
             put("otpTimeoutMinutes", next.otpTimeoutMinutes)
             put("keepAliveEnabled", next.keepAliveEnabled)
             put("suppressSmsNotif", next.suppressSmsNotif)
+            put("smartCapsuleArbitration", next.smartCapsuleArbitration)
             put("customRules", serializeCustomRules(next.customRules))
         }
         sp().edit().putString(KEY_PREFS, o.toString()).apply()

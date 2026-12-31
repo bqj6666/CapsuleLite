@@ -102,31 +102,41 @@ object CapsuleNotificationEngine {
         val prefs = CapsuleStore.prefs.value
         val now = System.currentTimeMillis()
 
-        if (prefs.calendarEnabled) {
-            val trip = CapsuleStore.activeTrip(now)
-            if (trip != null) showTrip(context, trip, now, prefs.leadMinutes, force) else cancelTrip(context)
+        CapsuleStore.clearExpiredOtp(now)
+        val activeOtp = if (prefs.otpEnabled) CapsuleStore.otp.value else null
+        val activeTrip = if (prefs.calendarEnabled) CapsuleStore.activeTrip(now) else null
+        val activeParcels = if (prefs.parcelEnabled) CapsuleStore.parcels.value else emptyList()
+
+        // 多实况胶囊并发优先级仲裁：
+        // Android 16 状态栏 / Wear OS 7 表盘底部仅提供单一主胶囊槽位。
+        // 开启仲裁时按「验证码 > 列车/航班行程 > 快递取件码」仅让最高优先级项占用实况胶囊，
+        // 其余项保留在通知栏中（按 sortKey 排序），待高优先级项结束后自动无缝接管胶囊槽位。
+        val arbitrate = prefs.smartCapsuleArbitration
+        val promoteOtp = activeOtp != null
+        val promoteTrip = activeTrip != null && (!arbitrate || !promoteOtp)
+        val promoteParcel = activeParcels.isNotEmpty() && (!arbitrate || (!promoteOtp && !promoteTrip))
+
+        if (activeTrip != null) {
+            showTrip(context, activeTrip, now, prefs.leadMinutes, promoteTrip, force)
         } else {
             cancelTrip(context)
         }
 
-        if (prefs.parcelEnabled) {
-            val parcels = CapsuleStore.parcels.value
-            if (parcels.isNotEmpty()) showParcels(context, parcels, force) else cancelParcels(context)
+        if (activeParcels.isNotEmpty()) {
+            showParcels(context, activeParcels, promoteParcel, force)
         } else {
             cancelParcels(context)
         }
 
-        CapsuleStore.clearExpiredOtp(now)
-        if (prefs.otpEnabled) {
-            val otp = CapsuleStore.otp.value
-            if (otp != null) showOtp(context, otp, force) else cancelOtp(context)
+        if (activeOtp != null) {
+            showOtp(context, activeOtp, promoteOtp, force)
         } else {
             cancelOtp(context)
         }
     }
 
     @SuppressLint("NewApi")
-    private fun showTrip(context: Context, trip: TripItem, now: Long, leadMinutes: Int, force: Boolean) {
+    private fun showTrip(context: Context, trip: TripItem, now: Long, leadMinutes: Int, promoted: Boolean, force: Boolean) {
         val inProgress = now >= trip.startMillis
         val leadMs = (leadMinutes * 60_000L).coerceAtLeast(60_000L)
         val progress = when {
@@ -144,7 +154,7 @@ object CapsuleNotificationEngine {
         }
         // 分钟级/阶段级哈希去重，防止高频刷通知导致 Wear OS 节流隐藏
         val bucket = progress / 2
-        val hash = "${trip.id}|$inProgress|$bucket|${trip.detail}".hashCode()
+        val hash = "${trip.id}|$inProgress|$bucket|${trip.detail}|$promoted".hashCode()
         if (!force && hash == lastTripHash) return
         lastTripHash = hash
 
@@ -210,6 +220,7 @@ object CapsuleNotificationEngine {
             .setAutoCancel(false)
             .setCategory(Notification.CATEGORY_PROGRESS)
             .setVisibility(Notification.VISIBILITY_PUBLIC)
+            .setSortKey("02_trip")
             .setWhen(targetWhen)
             .setUsesChronometer(true)
             .setChronometerCountDown(true)
@@ -253,16 +264,16 @@ object CapsuleNotificationEngine {
                     )
                 )
             builder.setStyle(progressStyle)
-            builder.setRequestPromotedOngoing(true)
-            builder.setShortCriticalText(trip.code.take(6))
+            builder.setRequestPromotedOngoing(promoted)
+            if (promoted) builder.setShortCriticalText(trip.code.take(6))
         }
 
         context.getSystemService(NotificationManager::class.java).notify(ID_TRIP, builder.build())
     }
 
     @SuppressLint("NewApi")
-    private fun showParcels(context: Context, parcels: List<ParcelItem>, force: Boolean) {
-        val hash = parcels.joinToString("|") { "${it.code}@${it.station}" }.hashCode()
+    private fun showParcels(context: Context, parcels: List<ParcelItem>, promoted: Boolean, force: Boolean) {
+        val hash = (parcels.joinToString("|") { "${it.code}@${it.station}" } + "|$promoted").hashCode()
         if (!force && hash == lastParcelHash) return
         lastParcelHash = hash
 
@@ -293,6 +304,7 @@ object CapsuleNotificationEngine {
             .setOnlyAlertOnce(true)
             .setAutoCancel(false)
             .setVisibility(Notification.VISIBILITY_PUBLIC)
+            .setSortKey("03_parcel")
             .addAction(
                 Notification.Action.Builder(
                     Icon.createWithResource(context, R.drawable.ic_notif_parcel),
@@ -302,17 +314,19 @@ object CapsuleNotificationEngine {
             )
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA) {
-            builder.setRequestPromotedOngoing(true)
-            val chip = if (parcels.size == 1 && top.code.length <= 6) top.code else "${parcels.size}件待取"
-            builder.setShortCriticalText(chip)
+            builder.setRequestPromotedOngoing(promoted)
+            if (promoted) {
+                val chip = if (parcels.size == 1 && top.code.length <= 6) top.code else "${parcels.size}件待取"
+                builder.setShortCriticalText(chip)
+            }
         }
 
         context.getSystemService(NotificationManager::class.java).notify(ID_PARCEL, builder.build())
     }
 
     @SuppressLint("NewApi")
-    private fun showOtp(context: Context, otp: OtpItem, force: Boolean) {
-        val hash = "${otp.code}|${otp.sender}|${otp.receivedAt}".hashCode()
+    private fun showOtp(context: Context, otp: OtpItem, promoted: Boolean, force: Boolean) {
+        val hash = "${otp.code}|${otp.sender}|${otp.receivedAt}|$promoted".hashCode()
         if (!force && hash == lastOtpHash) return
         lastOtpHash = hash
 
@@ -343,6 +357,7 @@ object CapsuleNotificationEngine {
             .setUsesChronometer(true)
             .setChronometerCountDown(true)
             .setVisibility(Notification.VISIBILITY_PRIVATE)
+            .setSortKey("01_otp")
             .addAction(
                 Notification.Action.Builder(
                     Icon.createWithResource(context, R.drawable.ic_notif_otp),
@@ -359,8 +374,8 @@ object CapsuleNotificationEngine {
             )
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA) {
-            builder.setRequestPromotedOngoing(true)
-            builder.setShortCriticalText(otp.code.take(6))
+            builder.setRequestPromotedOngoing(promoted)
+            if (promoted) builder.setShortCriticalText(otp.code.take(6))
         }
 
         context.getSystemService(NotificationManager::class.java).notify(ID_OTP, builder.build())
